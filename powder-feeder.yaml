@@ -1,0 +1,158 @@
+# Powder feeder: MKS DLC32 V2.1 with a TMC2209 in the X socket.
+# Keep powder_feeder.h and secrets.yaml in the same folder as this file.
+
+substitutions:
+  microsteps: "8"            # TMC2209 with its microstep switches off. Check with the "One turn" button.
+  gear_ratio: "5"            # FLE42-05SW
+  reverse_wiring: "false"    # change to "true" if the auger turns the wrong way
+  button_inverted: "true"    # change to "false" if the buttons read ON when nobody is pressing them
+
+esphome:
+  name: powder-feeder
+  friendly_name: Powder feeder
+  includes:
+    - powder_feeder.h
+  on_boot:
+    priority: 1000
+    then:
+      - lambda: feeder.setup(200.0f * ${microsteps} * ${gear_ratio}, ${reverse_wiring});
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+    advanced:
+      include_builtin_idf_components:
+        - esp_driver_gptimer
+
+logger:
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  reboot_timeout: 0s         # keep working if the Wi-Fi is down
+  ap:
+    ssid: "Powder feeder"
+    password: !secret fallback_password
+
+captive_portal:
+
+api:                         # Home Assistant, if you use it
+  reboot_timeout: 0s
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+web_server:                  # settings page: http://powder-feeder.local
+  port: 80
+  auth:
+    type: digest
+    username: admin
+    password: !secret web_password
+
+interval:
+  - interval: 10ms
+    then:
+      - lambda: feeder.update(millis());
+
+number:
+  - platform: template
+    id: scoop_turns
+    name: "Turns per scoop"
+    min_value: 0.5
+    max_value: 20
+    step: 0.1
+    initial_value: 6
+    optimistic: true
+    restore_value: true
+    mode: box
+  - platform: template
+    id: speed_rpm
+    name: "Speed"
+    unit_of_measurement: rpm
+    min_value: 5
+    max_value: 60
+    step: 1
+    initial_value: 20
+    optimistic: true
+    restore_value: true
+    mode: box
+  - platform: template
+    id: pull_back_turns
+    name: "Pull back after a scoop"
+    unit_of_measurement: turns
+    min_value: 0
+    max_value: 0.5
+    step: 0.05
+    initial_value: 0
+    optimistic: true
+    restore_value: true
+    mode: box
+
+switch:
+  - platform: template
+    id: motor_allowed
+    name: "Motor allowed"
+    icon: mdi:shield-check
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_turn_on:
+      - lambda: feeder.armed = true;
+    on_turn_off:
+      - lambda: |-
+          feeder.armed = false;
+          feeder.stop();
+
+button:
+  - platform: template
+    name: "One scoop"
+    on_press:
+      - lambda: feeder.turn(id(scoop_turns).state, id(speed_rpm).state, id(pull_back_turns).state);
+  - platform: template
+    name: "One turn (for checking)"
+    on_press:
+      - lambda: feeder.turn(1.0f, id(speed_rpm).state, 0.0f);
+  - platform: template
+    name: "Stop"
+    on_press:
+      - lambda: feeder.stop();
+
+binary_sensor:
+  - platform: template
+    name: "Running"
+    lambda: return feeder.busy();
+
+  - platform: gpio           # 1: plug into the X endstop socket
+    name: "Button 1 - scoop"
+    pin: { number: GPIO36, inverted: "${button_inverted}" }
+    filters:
+      - delayed_on_off: 30ms
+    on_press:
+      - lambda: feeder.turn(id(scoop_turns).state, id(speed_rpm).state, id(pull_back_turns).state);
+
+  - platform: gpio           # right arrow: Y endstop socket
+    name: "Button 2 - run while held"
+    pin: { number: GPIO35, inverted: "${button_inverted}" }
+    filters:
+      - delayed_on_off: 30ms
+    on_press:
+      - lambda: feeder.run(true, id(speed_rpm).state);
+    on_release:
+      - lambda: feeder.release();
+
+  - platform: gpio           # left arrow: Z endstop socket
+    name: "Button 3 - reverse while held"
+    pin: { number: GPIO34, inverted: "${button_inverted}" }
+    filters:
+      - delayed_on_off: 30ms
+    on_press:
+      - lambda: feeder.run(false, id(speed_rpm).state);
+    on_release:
+      - lambda: feeder.release();
+
+  - platform: gpio           # square: probe socket
+    name: "Button 4 - stop"
+    pin: { number: GPIO22, inverted: "${button_inverted}" }
+    on_press:
+      - lambda: feeder.stop();
