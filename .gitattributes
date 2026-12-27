@@ -1,1 +1,4 @@
 * text=auto eol=lf
+*.sc binary
+*.png binary
+*.step -text -diff

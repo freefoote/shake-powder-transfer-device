@@ -3,9 +3,11 @@
 Moves meal-replacement shake powder from its foil bag into a blender cup without the mess. The bag is clamped at its
 bottom, and a motorised screw auger feeds the powder out through a spout.
 
-This repo holds the software. It uses [ESPHome](https://esphome.io) and works with or without Home Assistant.
+![Side view, cut in half](cad/pictures/Side%20cutaway.png)
 
-**Status:** it compiles and the motor logic passes its simulated tests, but it hasn't run on the real board yet.
+This repo holds the software, and the design and print files in [`cad`](cad/README.md). The software uses [ESPHome](https://esphome.io) and works with or without Home Assistant.
+
+**Status:** the parts are being test printed. The software compiles and the motor logic passes its simulated tests, but hasn't run on the real board yet.
 
 ## Hardware
 
@@ -26,6 +28,7 @@ This repo holds the software. It uses [ESPHome](https://esphome.io) and works wi
 - `powder_feeder.h`: motor code. The board sends its motor signals through a 74HC595 chip, which ESPHome's own stepper
   code can only drive slowly.
 - `secrets.example.yaml`: template for your Wi-Fi details and passwords
+- `cad/`: the design, print parts and hardware list
 - `tests/motor-logic.test.js`: runs the motor logic against a simulated timer
 
 ## Set up
