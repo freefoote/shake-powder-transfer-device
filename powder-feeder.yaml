@@ -4,8 +4,10 @@
 substitutions:
   microsteps: "8"            # TMC2209 with its microstep switches off. Check with the "One turn" button.
   gear_ratio: "5"            # FLE42-05SW
-  reverse_wiring: "false"    # change to "true" if the auger turns the wrong way
-  button_inverted: "true"    # change to "false" if the buttons read ON when nobody is pressing them
+  reverse_wiring: "true"     # flip this if the motor plug is ever rewired. Looking at the end of the gearbox shaft, feeding must turn it anticlockwise
+  # "false" suits normally closed switches, which open when pressed. Use "true" for normally open ones.
+  button_inverted: "false"
+  right_button_inverted: "true"   # no switch in the Y socket yet. Change to "false" once a normally closed one is fitted
 
 esphome:
   name: powder-feeder
@@ -45,16 +47,15 @@ ota:
     password: !secret ota_password
 
 web_server:                  # settings page: http://powder-feeder.local
-  port: 80
-  auth:
-    type: digest
-    username: admin
-    password: !secret web_password
+  port: 80                   # no password: anyone on your Wi-Fi can open it
+  ota: false                 # so that page can't be used to replace the software
 
 interval:
   - interval: 10ms
     then:
-      - lambda: feeder.update(millis());
+      - lambda: |-
+          feeder.hold_stop(id(stop_button).state);
+          feeder.update(millis());
 
 number:
   - platform: template
@@ -123,17 +124,23 @@ binary_sensor:
     name: "Running"
     lambda: return feeder.busy();
 
+  # A loose wire on a normally closed switch looks like a press that never ends, so:
+  # 1 works on a short press and release, the arrows give up after 15 seconds, and
+  # nothing starts while stop reads as pressed.
   - platform: gpio           # 1: plug into the X endstop socket
     name: "Button 1 - scoop"
     pin: { number: GPIO36, inverted: "${button_inverted}" }
     filters:
       - delayed_on_off: 30ms
-    on_press:
-      - lambda: feeder.turn(id(scoop_turns).state, id(speed_rpm).state, id(pull_back_turns).state);
+    on_click:
+      min_length: 1ms
+      max_length: 3s
+      then:
+        - lambda: feeder.turn(id(scoop_turns).state, id(speed_rpm).state, id(pull_back_turns).state);
 
   - platform: gpio           # right arrow: Y endstop socket
     name: "Button 2 - run while held"
-    pin: { number: GPIO35, inverted: "${button_inverted}" }
+    pin: { number: GPIO35, inverted: "${right_button_inverted}" }
     filters:
       - delayed_on_off: 30ms
     on_press:
@@ -152,6 +159,7 @@ binary_sensor:
       - lambda: feeder.release();
 
   - platform: gpio           # square: probe socket
+    id: stop_button
     name: "Button 4 - stop"
     pin: { number: GPIO22, inverted: "${button_inverted}" }
     on_press:

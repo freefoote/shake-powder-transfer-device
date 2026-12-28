@@ -128,6 +128,7 @@ class Feeder {
   bool reverse_wiring = false;
   float steps_per_turn = 8000;
   bool armed = false;  // stays off until the buttons have been checked
+  bool stop_held = false;  // stop is pressed, or its wire is loose: nothing may start
 
   void setup(float steps_per_turn, bool reverse_wiring) {
     this->steps_per_turn = steps_per_turn;
@@ -170,20 +171,24 @@ class Feeder {
 
   // Turn a set amount, then pull back a little to stop dribbles.
   void turn(float turns, float rpm, float pull_back) {
-    if (!this->armed) return;
+    if (!this->armed || this->stop_held) return;
     this->core.start((int32_t) (turns * this->steps_per_turn), this->rate_(rpm), false,
                      -(int32_t) (pull_back * this->steps_per_turn));
   }
 
-  // Run until released. Gives up after 60 seconds in case a button sticks.
+  // Run until released. Gives up after 15 seconds in case a button sticks or its wire comes loose.
   void run(bool forward, float rpm) {
-    if (!this->armed) return;
-    int32_t steps = (int32_t) (this->rate_(rpm) * 60);
+    if (!this->armed || this->stop_held) return;
+    int32_t steps = (int32_t) (this->rate_(rpm) * 15);
     this->core.start(forward ? steps : -steps, this->rate_(rpm), true, 0);
   }
 
   void release() { this->core.release(); }
   void stop() { this->core.stop(); }
+  void hold_stop(bool pressed) {
+    this->stop_held = pressed;
+    if (pressed) this->core.stop();
+  }
   bool busy() { return this->core.busy(); }
 
   // One timer tick: start a step, or end the last one.

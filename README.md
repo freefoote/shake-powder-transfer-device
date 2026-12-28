@@ -7,20 +7,20 @@ bottom, and a motorised screw auger feeds the powder out through a spout.
 
 This repo holds the software, and the design and print files in [`cad`](cad/README.md). The software uses [ESPHome](https://esphome.io) and works with or without Home Assistant.
 
-**Status:** the parts are being test printed. The software compiles and the motor logic passes its simulated tests, but hasn't run on the real board yet.
+**Status:** the software runs on the real board. The motor turns exactly one turn when asked and in the right direction, and buttons 1, ◀ and ■ work. The ▶ switch is not fitted yet. The device is being assembled and has not moved any powder yet. The files in `cad` are an older version of the design than the one being built.
 
 ## Hardware
 
 - MKS DLC32 V2.1 board, with a TMC2209 driver in the X socket
 - 17HS15-1704S stepper motor with an FLE42-05SW 5:1 gearbox
-- Four mechanical endstops used as buttons
+- Four normally closed mechanical endstops used as buttons. Wire only the G and S pins of each socket, and leave 5V empty
 
 | Button | Socket | What it does |
 |---|---|---|
-| 1 | X endstop | One scoop |
-| ▶ | Y endstop | Runs while held (60 seconds at most) |
-| ◀ | Z endstop | Reverses while held (60 seconds at most) |
-| ■ | Probe | Stops straight away |
+| 1 | X endstop | One scoop, when pressed and let go |
+| ▶ | Y endstop | Runs while held (15 seconds at most) |
+| ◀ | Z endstop | Reverses while held (15 seconds at most) |
+| ■ | Probe | Stops straight away. Nothing starts while it reads as pressed |
 
 ## Files
 
@@ -35,8 +35,8 @@ This repo holds the software, and the design and print files in [`cad`](cad/READ
 
 1. Copy `secrets.example.yaml` to `secrets.yaml` and fill it in. Git ignores that file.
 2. With the motor and driver off the board, plug in USB and run `esphome run powder-feeder.yaml`.
-3. Open `http://powder-feeder.local`, log in as `admin`, and check that each button shows ON only while pressed. If
-   they're backwards, set `button_inverted` to `"false"`.
+3. Open `http://powder-feeder.local` (no password, so anyone on your Wi-Fi can use it) and check that each button shows ON only while pressed. If
+   they're backwards, change `button_inverted`. The ▶ button has its own setting, `right_button_inverted`.
 4. Set the driver's current before fitting the motor, then turn on "Motor allowed". It starts off.
 5. Press "One turn (for checking)". If the auger doesn't make exactly one turn, correct `microsteps`. If it turns the
    wrong way, set `reverse_wiring` to `"true"`.
